@@ -78,12 +78,14 @@ export async function login(req, res, next) {
         id: user._id.toString(),
         displayName: user.displayName,
         username: user.username,
+        email: user.email,
         role: user.role.name,
       };
 
       return req.session.save(err => {
         if (err) return next(err);
-        return res.redirect(303, '/trips');
+        const dashboardPath = req.session.user.role === 'admin' ? '/admin' : '/dashboard';
+        return res.redirect(303, dashboardPath);
       });
     });
   } catch (error) {

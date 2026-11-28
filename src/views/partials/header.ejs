@@ -43,11 +43,17 @@
                     <% if (user) { %>
                         <li>Signed in as <%= user.displayName %></li>
                         <li>
+                            <a href="<%= user.role === 'admin' ? '/admin' : '/dashboard' %>">
+                                Dashboard
+                            </a>
+                        </li>
+                        <li>
                             <form action="/logout" method="post">
                                 <button type="submit">Log out</button>
                             </form>
                         </li>
                     <% } else { %>
+                        <li><a href="/register">Register</a></li>
                         <li><a href="/login">Log in</a></li>
                     <% } %>
                 </ul>

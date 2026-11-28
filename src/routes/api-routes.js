@@ -4,7 +4,8 @@ import {
   getSchedulesForTrip,
   getSchedulesForTripAndMonth,
 } from '../controllers/schedules.js';
-import { getAllBookings } from '../controllers/bookings.js';
+import { getAllBookings, getMyBookings } from '../controllers/bookings.js';
+import { requireApiLogin } from '../middleware/auth.js';
 
 const router = Router();
 
@@ -148,5 +149,7 @@ router.get('/trips/:id/schedules', (req, res) => {
  *                 error: { type: string }
  */
 router.get('/bookings', getAllBookings);
+router.get('/bookings/me', requireApiLogin(), getMyBookings);
+
 
 export default router;
