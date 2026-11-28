@@ -50,3 +50,11 @@ export async function getBookingFormData(scheduleId) {
 
   return { schedule, ticketOptions };
 }
+
+export async function getBookingsByPassengerEmail(email) {
+  return Booking.find({ 'passengers.email': email })
+    .collation({ locale: 'en', strength: 2 })
+    .select('id tripId scheduleId ticketClass selectedDay createdAt -_id')
+    .sort({ createdAt: -1 })
+    .lean();
+}

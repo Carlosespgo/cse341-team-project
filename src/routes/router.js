@@ -3,9 +3,10 @@ import { trainsApi, trainsPage } from './trains.js';
 import { Router } from 'express';
 import { homePage, aboutPage, testErrorPage } from './index.js';
 import tripsApiRouter from './api-routes.js';
-import { bookingsAdminPage } from '../controllers/bookings.js';
+import { bookingsAdminPage, getMyBookings, getAllBookings } from '../controllers/bookings.js';
 import { registerPage, loginPage, register, login, logout } from '../controllers/auth.js';
-import { requirePageRole } from '../middleware/auth.js';
+import { requirePageLogin, requirePageRole, requireApiLogin, requireApiRole } from '../middleware/auth.js';
+
 
 const router = Router();
 
@@ -29,7 +30,9 @@ router.use('/trips', railTripsRouter);
 router.get('/500', testErrorPage);
 
 // Bookings admin page
-router.get('/bookings-admin', bookingsAdminPage);
+router.get('/bookings-admin', requirePageRole('admin'), bookingsAdminPage);
+router.get('/bookings', requireApiRole('admin'), getAllBookings);
+router.get('/bookings/me', requireApiLogin(), getMyBookings);
 
 router.get('/register', registerPage);
 router.get('/login', loginPage);
@@ -47,6 +50,10 @@ router.get('/403', (req, res) => {
 
 router.get('/admin', requirePageRole('admin'), (req, res) => {
   return res.render('admin', { title: 'Admin Dashboard' });
+});
+
+router.get('/dashboard', requirePageLogin(), (req, res) => {
+  return res.render('dashboard', { title: 'My Dashboard' });
 });
 
 export default router;

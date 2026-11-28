@@ -2,7 +2,8 @@ import {
     createBooking,
     getAllBookings as findAllBookings,
     getBookingById,
-    getBookingFormData
+    getBookingFormData,
+    getBookingsByPassengerEmail
 } from '../models/bookings.js';
 
 export async function getAllBookings(req, res) {
@@ -74,4 +75,18 @@ export async function bookingPage(req, res, next) {
 
 export function bookingsAdminPage(req, res) {
   return res.render('bookings', { title: 'Bookings Admin' });
+}
+
+export async function getMyBookings(req, res) {
+  try {
+    if (!req.user?.email) {
+      return res.status(401).json({ message: 'Please log in again.' });
+    }
+
+    const bookings = await getBookingsByPassengerEmail(req.user.email);
+    return res.status(200).json(bookings);
+  } catch (error) {
+    console.error('Error fetching user bookings:', error);
+    return res.status(500).json({ message: 'Failed to fetch your bookings.' });
+  }
 }
