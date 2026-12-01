@@ -6,6 +6,7 @@ import {
 } from '../controllers/schedules.js';
 import { getAllBookings, getMyBookings } from '../controllers/bookings.js';
 import { requireApiLogin } from '../middleware/auth.js';
+import { listUsers, updateUser, deleteUser} from '../controllers/users.js';
 
 const router = Router();
 
@@ -150,6 +151,8 @@ router.get('/trips/:id/schedules', (req, res) => {
  */
 router.get('/bookings', getAllBookings);
 router.get('/bookings/me', requireApiLogin(), getMyBookings);
-
+router.get('/users', requireApiLogin(), listUsers);
+router.put('/users/:id', requireApiLogin(), updateUser);
+router.delete('/users/:id', requireApiLogin(), deleteUser);
 
 export default router;

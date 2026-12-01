@@ -1,0 +1,167 @@
+<%- include('./partials/header') %>
+
+<h1><%= title %></h1>
+<p id="users-status" role="status">Loading users...</p>
+<ul id="user-list"></ul>
+
+<script type="module">
+    const list = document.querySelector('#user-list');
+    const status = document.querySelector('#users-status');
+
+    function createUserItem(user) {
+        const item = document.createElement('li');
+        item.dataset.userId = user._id;
+
+        const heading = document.createElement('strong');
+        heading.textContent = `${user.displayName} (${user.role.name})`;
+
+        const form = document.createElement('form');
+        const fields = [
+            { name: 'displayName', label: 'Display name', type: 'text' },
+            { name: 'username', label: 'Username', type: 'text' },
+            { name: 'email', label: 'Email', type: 'email' },
+        ];
+
+        for (const field of fields) {
+            const row = document.createElement('p');
+            const label = document.createElement('label');
+            const input = document.createElement('input');
+
+            input.id = `${field.name}-${user._id}`;
+            input.name = field.name;
+            input.type = field.type;
+            input.value = user[field.name];
+            input.required = true;
+
+            label.htmlFor = input.id;
+            label.textContent = field.label;
+            row.append(label, input);
+            form.append(row);
+        }
+
+        const saveButton = document.createElement('button');
+        saveButton.type = 'submit';
+        saveButton.textContent = 'Save changes';
+
+        const feedback = document.createElement('p');
+        feedback.setAttribute('role', 'status');
+
+        const deleteButton = document.createElement('button');
+        deleteButton.type = 'button';
+        deleteButton.textContent = 'Delete account';
+
+        form.append(saveButton, deleteButton, feedback);
+
+        deleteButton.addEventListener('click', async () => {
+            const confirmed = window.confirm(
+                `Permanently delete the account shown as "${heading.textContent}"?`
+            );
+            if (!confirmed) return;
+
+            deleteButton.disabled = true;
+            saveButton.disabled = true;
+            feedback.textContent = 'Deleting...';
+
+            try {
+                const response = await fetch(`/api/users/${user._id}`, {
+                    method: 'DELETE',
+                });
+
+                if (response.status === 401) {
+                    window.location.replace('/login');
+                    return;
+                }
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    feedback.textContent = result.message || 'Unable to delete account.';
+                    return;
+                }
+
+                if (result.signedOut) {
+                    window.location.replace('/login');
+                    return;
+                }
+
+                item.remove();
+                status.textContent = 'Account deleted.';
+            } catch (error) {
+                console.error(error);
+                feedback.textContent = 'Unable to delete account. Please try again.';
+            } finally {
+                deleteButton.disabled = false;
+                saveButton.disabled = false;
+            }
+        });
+        item.append(heading, form);
+
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            saveButton.disabled = true;
+            feedback.textContent = 'Saving...';
+
+            try {
+                const response = await fetch(`/api/users/${user._id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(Object.fromEntries(new FormData(form))),
+                });
+
+                if (response.status === 401) {
+                    window.location.replace('/login');
+                    return;
+                }
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    feedback.textContent = result.message || 'Unable to save changes.';
+                    return;
+                }
+
+                heading.textContent = `${result.displayName} (${result.role.name})`;
+                for (const field of fields) {
+                    form.elements.namedItem(field.name).value = result[field.name];
+                }
+
+                feedback.textContent = 'Changes saved.';
+            } catch (error) {
+                console.error(error);
+                feedback.textContent = 'Unable to save changes. Please try again.';
+            } finally {
+                saveButton.disabled = false;
+            }
+        });
+
+        return item;
+    }
+
+    async function loadUsers() {
+        status.textContent = 'Loading users...';
+
+        try {
+            const response = await fetch('/api/users');
+
+            if (response.status === 401) {
+                window.location.replace('/login');
+                return;
+            }
+
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+
+            const users = await response.json();
+            list.replaceChildren(...users.map(createUserItem));
+            status.textContent = users.length === 0 ? 'No users found.' : '';
+        } catch (error) {
+            console.error(error);
+            status.textContent = 'Unable to load users. Please try again.';
+        }
+    }
+
+    loadUsers();
+</script>
+
+<%- include('./partials/footer') %>
