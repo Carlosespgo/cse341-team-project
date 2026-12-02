@@ -1,0 +1,242 @@
+<%- include('./partials/header') %>
+
+<h1><%= title %></h1>
+<p id="trips-status" role="status">Loading trips...</p>
+
+<table>
+    <caption>Trips in Kizuna Rail</caption>
+    <thead>
+        <tr>
+            <th scope="col">Trip</th>
+            <th scope="col">Start station</th>
+            <th scope="col">End station</th>
+            <th scope="col">Actions</th>
+        </tr>
+    </thead>
+    <tbody id="trip-rows"></tbody>
+</table>
+
+<section id="trip-editor" aria-labelledby="editor-title" hidden>
+    <h2 id="editor-title">Edit trip</h2>
+
+    <p>
+        <label for="start-station">Start station</label>
+        <select id="start-station"></select>
+    </p>
+
+    <p>
+        <label for="end-station">End station</label>
+        <select id="end-station"></select>
+    </p>
+
+    <fieldset id="schedule-options">
+        <legend>Schedules</legend>
+    </fieldset>
+
+    <button type="button" id="save-trip">Save changes</button>
+    <button type="button" id="delete-trip">Delete trip</button>
+    <p id="trip-save-message" role="status"></p>
+
+    <button type="button" id="close-editor">Close editor</button>
+</section>
+
+<script type="module">
+    const rows = document.querySelector('#trip-rows');
+    const status = document.querySelector('#trips-status');
+
+    const editor = document.querySelector('#trip-editor');
+    const editorTitle = document.querySelector('#editor-title');
+    const startSelect = document.querySelector('#start-station');
+    const endSelect = document.querySelector('#end-station');
+    const scheduleOptions = document.querySelector('#schedule-options');
+
+    async function openEditor(trip) {
+        const response = await fetch('/api/trip-edit-options');
+        if (!response.ok) throw new Error('Unable to load trip edit options.');
+
+        const { stations, schedules } = await response.json();
+
+        startSelect.replaceChildren();
+        endSelect.replaceChildren();
+
+        for (const station of stations) {
+            startSelect.add(new Option(station.name, station.id));
+            endSelect.add(new Option(station.name, station.id));
+        }
+
+        startSelect.value = trip.startStation;
+        endSelect.value = trip.endStation;
+
+        const legend = document.createElement('legend');
+        legend.textContent = 'Schedules';
+        scheduleOptions.replaceChildren(legend);
+
+        for (const schedule of schedules) {
+            const line = document.createElement('p');
+            const label = document.createElement('label');
+            const checkbox = document.createElement('input');
+
+            checkbox.type = 'checkbox';
+            checkbox.name = 'scheduleIds';
+            checkbox.value = String(schedule.id);
+            checkbox.checked = schedule.tripId === trip.id;
+
+            const description =
+                ` #${schedule.id} · ${schedule.departureTime} → ${schedule.arrivalTime}` +
+                ` · ${schedule.daysOfWeek.join(', ')} · Trip: ${schedule.tripId}`;
+
+            label.append(checkbox, description);
+            line.append(label);
+            scheduleOptions.append(line);
+        }
+
+        editor.dataset.tripId = trip.id;
+        editorTitle.textContent = `Edit ${trip.name}`;
+        editor.hidden = false;
+        startSelect.focus();
+    }
+
+    document.querySelector('#close-editor').addEventListener('click', () => {
+        editor.hidden = true;
+    });
+
+    function createTripRow(trip) {
+        const row = document.createElement('tr');
+        row.dataset.tripId = trip.id;
+
+        for (const value of [trip.name, trip.startStation, trip.endStation]) {
+            const cell = row.insertCell();
+            cell.textContent = value;
+        }
+
+        const actions = row.insertCell();
+        const editButton = document.createElement('button');
+
+        editButton.type = 'button';
+        editButton.textContent = 'Edit trip';
+
+        editButton.addEventListener('click', async () => {
+            editButton.disabled = true;
+
+            try {
+                await openEditor(trip);
+                status.textContent = '';
+            } catch (error) {
+                status.textContent = 'Unable to open the trip editor. Please try again.';
+            } finally {
+                editButton.disabled = false;
+            }
+        });
+
+        actions.append(editButton);
+
+        return row;
+    }
+
+    async function loadTrips() {
+        try {
+            const response = await fetch('/api/trips');
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+
+            const trips = await response.json();
+            rows.replaceChildren(...trips.map(createTripRow));
+            status.textContent = trips.length === 0 ? 'No trips available.' : '';
+        } catch (error) {
+            console.error(error);
+            status.textContent = 'Unable to load trips. Please refresh to try again.';
+        }
+    }
+
+    loadTrips();
+
+    const saveTripButton = document.getElementById('save-trip');
+    const tripSaveMessage = document.getElementById('trip-save-message');
+
+    saveTripButton.addEventListener('click', async () => {
+        const editor = document.getElementById('trip-editor');
+        const tripId = editor.dataset.tripId;
+        const checkedSchedules = editor.querySelectorAll(
+            'input[name="scheduleIds"]:checked',
+        );
+
+        const changes = {
+            startStation: document.getElementById('start-station').value,
+            endStation: document.getElementById('end-station').value,
+            scheduleIds: Array.from(checkedSchedules, (input) => input.value),
+        };
+
+        saveTripButton.disabled = true;
+        tripSaveMessage.textContent = 'Saving changes…';
+
+        try {
+            const response = await fetch(`/api/trips/${encodeURIComponent(tripId)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(changes),
+            });
+
+            if (!response.ok) {
+            const error = await response.json();
+            tripSaveMessage.textContent = error.error || 'Could not save the trip.';
+            return;
+            }
+
+            tripSaveMessage.textContent = 'Changes saved.';
+
+            try {
+            await loadTrips();
+            } catch {
+            tripSaveMessage.textContent = 'Changes saved. Could not refresh the list.';
+            }
+        } catch {
+            tripSaveMessage.textContent = 'Could not confirm the save. Reopen the trip to check.';
+        } finally {
+            saveTripButton.disabled = false;
+        }
+    });
+
+    const deleteTripButton = document.getElementById('delete-trip');
+
+    deleteTripButton.addEventListener('click', async () => {
+        const editor = document.getElementById('trip-editor');
+        const tripId = editor.dataset.tripId;
+
+        if (!window.confirm(`Delete trip "${tripId}"? This cannot be undone.`)) {
+            return;
+        }
+
+        deleteTripButton.disabled = true;
+        saveTripButton.disabled = true;
+        tripSaveMessage.textContent = 'Deleting trip…';
+
+        try {
+            const response = await fetch(`/api/trips/${encodeURIComponent(tripId)}`, {
+            method: 'DELETE',
+            });
+
+            if (!response.ok) {
+            const error = await response.json();
+            tripSaveMessage.textContent = error.error || 'Could not delete the trip.';
+            return;
+            }
+
+            tripSaveMessage.textContent = 'Trip deleted.';
+
+            try {
+            await loadTrips();
+            editor.hidden = true;
+            } catch {
+            tripSaveMessage.textContent = 'Trip deleted. Reload the page to update the list.';
+            }
+        } catch {
+            tripSaveMessage.textContent = 'Could not confirm deletion. Reload to check the list.';
+        } finally {
+            deleteTripButton.disabled = false;
+            saveTripButton.disabled = false;
+        }
+    });
+</script>
+
+<%- include('./partials/footer') %>

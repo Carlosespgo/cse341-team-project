@@ -1,6 +1,9 @@
 import {
   getTripById as findTripById,
   getAllTrips as findAllTrips,
+  getTripEditOptions as findTripEditOptions,
+  updateTrip as updateTripModel,
+  deleteTrip as deleteTripModel
 } from '../models/trips.js';
 
 export async function getTripById(req, res) {
@@ -49,4 +52,77 @@ export async function tripDetailsPage(req, res, next) {
 
 export function listTripsPage(req, res) {
   return res.render('trips/list', { title: 'Scenic Train Trips' });
+}
+
+export async function getTripEditOptions(req, res) {
+  try {
+    const options = await findTripEditOptions();
+    return res.status(200).json(options);
+  } catch (error) {
+    console.error('Error fetching trip edit options:', error);
+    return res.status(500).json({ message: 'Unable to load trip edit options.' });
+  }
+}
+
+export async function updateTrip(req, res, next) {
+  const { startStation, endStation, scheduleIds } = req.body ?? {};
+
+  if (
+    typeof startStation !== 'string' || !startStation.trim()
+    || typeof endStation !== 'string' || !endStation.trim()
+    || !Array.isArray(scheduleIds)
+  ) {
+    return res.status(400).json({
+      error: 'Send startStation, endStation, and a scheduleIds array.',
+    });
+  }
+
+  try {
+    const result = await updateTripModel(
+      req.params.id,
+      startStation.trim(),
+      endStation.trim(),
+      scheduleIds,
+    );
+
+    switch (result.status) {
+      case 'updated':
+        return res.status(200).json(result.trip);
+      case 'not-found':
+        return res.status(404).json({ error: 'Trip not found.' });
+      case 'invalid-station':
+        return res.status(400).json({ error: 'Select existing stations.' });
+      case 'invalid-schedule':
+        return res.status(400).json({ error: 'Select existing schedules.' });
+      case 'schedule-has-bookings':
+        return res.status(409).json({
+          error: 'A schedule with bookings cannot be removed or reassigned.',
+        });
+      default:
+        return next(new Error('Unexpected trip update result.'));
+    }
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function deleteTrip(req, res, next) {
+  try {
+    const result = await deleteTripModel(req.params.id);
+
+    switch (result.status) {
+      case 'deleted':
+        return res.status(204).end();
+      case 'not-found':
+        return res.status(404).json({ error: 'Trip not found.' });
+      case 'trip-has-bookings':
+        return res.status(409).json({
+          error: 'A trip with bookings cannot be deleted.',
+        });
+      default:
+        return next(new Error('Unexpected trip deletion result.'));
+    }
+  } catch (error) {
+    return next(error);
+  }
 }

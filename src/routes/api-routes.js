@@ -1,11 +1,11 @@
 import { Router } from 'express';
-import { getAllTrips, getTripById } from '../controllers/trips.js';
+import { getAllTrips, getTripById, getTripEditOptions, updateTrip, deleteTrip } from '../controllers/trips.js';
 import {
   getSchedulesForTrip,
   getSchedulesForTripAndMonth,
 } from '../controllers/schedules.js';
 import { getAllBookings, getMyBookings, updateBooking, deleteBooking } from '../controllers/bookings.js';
-import { requireApiLogin } from '../middleware/auth.js';
+import { requireApiLogin, requireApiRole } from '../middleware/auth.js';
 import { listUsers, updateUser, deleteUser} from '../controllers/users.js';
 
 const router = Router();
@@ -56,6 +56,8 @@ router.get('/trips', getAllTrips);
  *         description: Failed to fetch trip.
  */
 router.get('/trips/:id', getTripById);
+router.patch('/trips/:id', requireApiRole('admin'), updateTrip);
+router.delete('/trips/:id', requireApiRole('admin'), deleteTrip);
 
 /**
  * @openapi
@@ -108,6 +110,8 @@ router.get('/trips/:id/schedules', (req, res) => {
 
   return getSchedulesForTrip(req, res);
 });
+
+router.get('/trip-edit-options', requireApiRole('admin'), getTripEditOptions);
 
 /**
  * @openapi

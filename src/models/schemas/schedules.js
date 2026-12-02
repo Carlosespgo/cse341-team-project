@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 
 const scheduleSchema = new mongoose.Schema({
   id: { type: Number, required: true, unique: true },
-  tripId: { type: String, required: true, trim: true },
+  tripId: { type: String, default: null, trim: true },
   departureTime: { type: String, required: true },
   arrivalTime: { type: String, required: true },
   daysOfWeek: [String],
