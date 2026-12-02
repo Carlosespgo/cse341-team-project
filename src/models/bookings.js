@@ -54,7 +54,67 @@ export async function getBookingFormData(scheduleId) {
 export async function getBookingsByPassengerEmail(email) {
   return Booking.find({ 'passengers.email': email })
     .collation({ locale: 'en', strength: 2 })
-    .select('id tripId scheduleId ticketClass selectedDay createdAt -_id')
+    .select({
+      _id: 0,
+      id: 1,
+      tripId: 1,
+      scheduleId: 1,
+      ticketClass: 1,
+      selectedDay: 1,
+      createdAt: 1,
+      passengerCount: { $size: '$passengers' },
+    })
     .sort({ createdAt: -1 })
     .lean();
+}
+
+function bookingAccessFilter(bookingId, user) {
+  if (user.role === 'admin') {
+    return { id: bookingId };
+  }
+  return { id: bookingId, 'passengers.email': user.email };
+}
+
+export async function updateBookingDay(bookingId, user, selectedDay) {
+  if (user.role !== 'admin' && !user.email) {
+    return 'not-found';
+  }
+
+  const filter = bookingAccessFilter(bookingId, user);
+  const collation = { locale: 'en', strength: 2 };
+
+  const booking = await Booking.findOne(filter)
+    .collation(collation)
+    .select('scheduleId')
+    .lean();
+
+  if (!booking) return 'not-found';
+
+  const schedule = await Schedule.findOne({ id: booking.scheduleId })
+    .select('daysOfWeek')
+    .lean();
+
+  if (!schedule || !schedule.daysOfWeek.includes(selectedDay)) {
+    return 'invalid-day';
+  }
+
+  const result = await Booking.updateOne(
+    { ...filter, scheduleId: booking.scheduleId },
+    { $set: { selectedDay } },
+    { collation, runValidators: true }
+  );
+
+  return result.matchedCount === 1 ? 'updated' : 'not-found';
+}
+
+export async function deleteBookingById(bookingId, user) {
+  if (user.role !== 'admin' && !user.email) {
+    return false;
+  }
+
+  const filter = bookingAccessFilter(bookingId, user);
+  const result = await Booking.deleteOne(filter)
+    .collation({ locale: 'en', strength: 2 });
+
+  return result.deletedCount === 1;
 }

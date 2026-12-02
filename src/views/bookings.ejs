@@ -3,7 +3,7 @@
 <h1><%= title %></h1>
 <p id="booking-status" role="status">Loading bookings...</p>
 
-<table id="bookings-table" hidden>
+<table id="bookings-table"data-api-url="<%= user.role === 'admin' ? '/api/bookings' : '/api/bookings/me' %>"hidden>
     <thead>
         <tr>
             <th scope="col">Booking code</th>
@@ -11,6 +11,7 @@
             <th scope="col">Day</th>
             <th scope="col">Ticket class</th>
             <th scope="col">Passengers</th>
+            <th scope="col">Actions</th>
         </tr>
     </thead>
     <tbody id="booking-rows"></tbody>
@@ -21,8 +22,126 @@
     const rows = document.querySelector('#booking-rows');
     const status = document.querySelector('#booking-status');
 
+    function addDayEditor(row, booking, dayCell) {
+        const actions = row.insertCell();
+        const button = document.createElement('button');
+        const select = document.createElement('select');
+        const message = document.createElement('span');
+
+        button.type = 'button';
+        button.textContent = 'Edit day';
+        select.hidden = true;
+        select.setAttribute('aria-label', `Travel day for booking ${booking.id}`);
+        message.setAttribute('role', 'status');
+        const deleteButton = document.createElement('button');
+        deleteButton.type = 'button';
+        deleteButton.textContent = 'Delete booking';
+
+        actions.append(select, button, deleteButton, message);
+
+        deleteButton.addEventListener('click', async () => {
+            const confirmed = window.confirm(`Delete booking ${booking.id}?`);
+            if (!confirmed) return;
+
+            deleteButton.disabled = true;
+            button.disabled = true;
+            message.textContent = 'Deleting...';
+
+            try {
+                const response = await fetch(`/api/bookings/${encodeURIComponent(booking.id)}`, {
+                    method: 'DELETE',
+                });
+
+                if (response.status === 401) {
+                    window.location.replace('/login');
+                    return;
+                }
+
+                if (response.status !== 204) {
+                    message.textContent = response.status === 404
+                        ? 'Booking not found.'
+                        : 'Unable to delete booking.';
+                    return;
+                }
+
+                row.remove();
+                table.hidden = rows.rows.length === 0;
+                status.hidden = false;
+                status.textContent = table.hidden
+                    ? 'Booking deleted. No bookings left.'
+                    : `Booking ${booking.id} deleted.`;
+            } catch (error) {
+                console.error(error);
+                message.textContent = 'Unable to delete booking. Please try again.';
+            } finally {
+                deleteButton.disabled = false;
+                button.disabled = false;
+            }
+        });
+
+        button.addEventListener('click', async () => {
+            button.disabled = true;
+            message.textContent = '';
+
+            try {
+                if (select.hidden) {
+                    const url = `/api/trips/${encodeURIComponent(booking.tripId)}/schedules`;
+                    const response = await fetch(url);
+                    if (!response.ok) throw new Error('Unable to load schedule.');
+
+                    const schedules = await response.json();
+                    const schedule = schedules.find(item => item.id === booking.scheduleId);
+
+                    if (!schedule?.daysOfWeek?.length) {
+                        message.textContent = 'No travel days available.';
+                        return;
+                    }
+
+                    select.replaceChildren();
+                    for (const day of schedule.daysOfWeek) {
+                        select.add(new Option(day, day));
+                    }
+
+                    select.value = booking.selectedDay;
+                    select.hidden = false;
+                    button.textContent = 'Save day';
+                    select.focus();
+                    return;
+                }
+
+                const response = await fetch(`/api/bookings/${encodeURIComponent(booking.id)}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ selectedDay: select.value }),
+                });
+
+                if (response.status === 401) {
+                    window.location.replace('/login');
+                    return;
+                }
+
+                const result = await response.json();
+                if (!response.ok) {
+                    message.textContent = result.message || 'Unable to save the day.';
+                    return;
+                }
+
+                booking.selectedDay = result.selectedDay;
+                dayCell.textContent = result.selectedDay;
+                select.hidden = true;
+                button.textContent = 'Edit day';
+                message.textContent = 'Day updated.';
+            } catch (error) {
+                console.error(error);
+                message.textContent = 'Unable to complete this action. Please try again.';
+            } finally {
+                button.disabled = false;
+            }
+        });
+    }
+
     async function loadBookings() {
-        const response = await fetch('/api/bookings');
+        const response = await fetch(table.dataset.apiUrl);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
         const bookings = await response.json();
@@ -39,12 +158,14 @@
                 booking.tripId,
                 booking.selectedDay,
                 booking.ticketClass,
-                booking.passengers.length
+                booking.passengerCount ?? booking.passengers.length
             ];
 
             for (const value of values) {
                 row.insertCell().textContent = value;
             }
+
+            addDayEditor(row, booking, row.cells[2]);
         }
 
         status.hidden = true;
