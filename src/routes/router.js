@@ -51,6 +51,9 @@ router.get('/403', (req, res) => {
 router.get('/admin', requirePageRole('admin'), (req, res) => {
   return res.render('admin', { title: 'Admin Dashboard' });
 });
+router.get('/trips-admin', requirePageRole('admin'), (req, res) => {
+  return res.render('trips-admin', { title: 'Manage trips' });
+});
 
 router.get('/dashboard', requirePageLogin(), (req, res) => {
   return res.render('dashboard', { title: 'My Dashboard' });
