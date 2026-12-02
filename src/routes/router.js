@@ -30,7 +30,7 @@ router.use('/trips', railTripsRouter);
 router.get('/500', testErrorPage);
 
 // Bookings admin page
-router.get('/bookings-admin', requirePageRole('admin'), bookingsAdminPage);
+router.get('/bookings-admin', requirePageLogin(), bookingsAdminPage);
 router.get('/bookings', requireApiRole('admin'), getAllBookings);
 router.get('/bookings/me', requireApiLogin(), getMyBookings);
 

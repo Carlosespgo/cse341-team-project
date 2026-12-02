@@ -3,7 +3,9 @@ import {
     getAllBookings as findAllBookings,
     getBookingById,
     getBookingFormData,
-    getBookingsByPassengerEmail
+    getBookingsByPassengerEmail,
+    updateBookingDay,
+    deleteBookingById
 } from '../models/bookings.js';
 
 export async function getAllBookings(req, res) {
@@ -88,5 +90,48 @@ export async function getMyBookings(req, res) {
   } catch (error) {
     console.error('Error fetching user bookings:', error);
     return res.status(500).json({ message: 'Failed to fetch your bookings.' });
+  }
+}
+
+export async function updateBooking(req, res) {
+  const { selectedDay } = req.body ?? {};
+
+  if (typeof selectedDay !== 'string' || !selectedDay.trim()) {
+    return res.status(400).json({ message: 'A day is required.' });
+  }
+
+  try {
+    const day = selectedDay.trim().toLowerCase();
+    const result = await updateBookingDay(req.params.id, req.user, day);
+
+    if (result === 'not-found') {
+      return res.status(404).json({ message: 'Booking not found.' });
+    }
+
+    if (result === 'invalid-day') {
+      return res.status(400).json({
+        message: 'This schedule does not operate on that day.',
+      });
+    }
+
+    return res.status(200).json({ selectedDay: day });
+  } catch (error) {
+    console.error('Error updating booking:', error.name);
+    return res.status(500).json({ message: 'Unable to update booking.' });
+  }
+}
+
+export async function deleteBooking(req, res) {
+  try {
+    const deleted = await deleteBookingById(req.params.id, req.user);
+
+    if (!deleted) {
+      return res.status(404).json({ message: 'Booking not found.' });
+    }
+
+    return res.status(204).end();
+  } catch (error) {
+    console.error('Error deleting booking:', error.name);
+    return res.status(500).json({ message: 'Unable to delete booking.' });
   }
 }
