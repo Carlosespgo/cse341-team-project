@@ -11,19 +11,53 @@ export async function getAllTrips() {
   return Trip.find({}).lean();
 }
 
-export async function getTripsPage(page) {
+export async function getTripsPage(page, { region, season, keyword } = {}) {
   const pageSize = 10;
-  const totalTrips = await Trip.countDocuments({});
+  const filter = {};
+
+  if (region && region !== 'all') {
+    filter.region = region;
+  }
+
+  if (season && season !== 'all') {
+    filter.bestSeason = season;
+  }
+
+  const searchText = keyword?.trim();
+
+  if (searchText) {
+    const escapedText = searchText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = new RegExp(escapedText, 'i');
+
+    filter.$or = [
+      { name: pattern },
+      { description: pattern },
+    ];
+  }
+
+  const totalTrips = await Trip.countDocuments(filter);
   const totalPages = Math.ceil(totalTrips / pageSize);
   const currentPage = Math.min(page, Math.max(1, totalPages));
 
-  const trips = await Trip.find({})
+  const trips = await Trip.find(filter)
     .sort({ name: 1, _id: 1 })
     .skip((currentPage - 1) * pageSize)
     .limit(pageSize)
     .lean();
 
   return { trips, currentPage, totalPages, totalTrips };
+}
+
+export async function getTripFilterOptions() {
+  const [regions, seasons] = await Promise.all([
+    Trip.distinct('region'),
+    Trip.distinct('bestSeason'),
+  ]);
+
+  return {
+    regions: regions.filter(Boolean).sort(),
+    seasons: seasons.filter(Boolean).sort(),
+  };
 }
 
 export async function getTripEditOptions() {
