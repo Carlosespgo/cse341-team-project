@@ -11,6 +11,21 @@ export async function getAllTrips() {
   return Trip.find({}).lean();
 }
 
+export async function getTripsPage(page) {
+  const pageSize = 10;
+  const totalTrips = await Trip.countDocuments({});
+  const totalPages = Math.ceil(totalTrips / pageSize);
+  const currentPage = Math.min(page, Math.max(1, totalPages));
+
+  const trips = await Trip.find({})
+    .sort({ name: 1, _id: 1 })
+    .skip((currentPage - 1) * pageSize)
+    .limit(pageSize)
+    .lean();
+
+  return { trips, currentPage, totalPages, totalTrips };
+}
+
 export async function getTripEditOptions() {
   const [stations, schedules] = await Promise.all([
     getDb().collection('stations')

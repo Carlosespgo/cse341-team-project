@@ -3,7 +3,8 @@ import {
   getAllTrips as findAllTrips,
   getTripEditOptions as findTripEditOptions,
   updateTrip as updateTripModel,
-  deleteTrip as deleteTripModel
+  deleteTrip as deleteTripModel,
+  getTripsPage,
 } from '../models/trips.js';
 
 export async function getTripById(req, res) {
@@ -24,8 +25,27 @@ export async function getTripById(req, res) {
 
 export async function getAllTrips(req, res) {
   try {
-    const trips = await findAllTrips();
-    return res.status(200).json(trips);
+    const { page } = req.query;
+
+    if (page === undefined) {
+      const trips = await findAllTrips();
+      return res.status(200).json(trips);
+    }
+
+    const pageNumber = Number(page);
+
+    if (
+      typeof page !== 'string' ||
+      !/^[1-9]\d*$/.test(page) ||
+      !Number.isSafeInteger(pageNumber)
+    ) {
+      return res.status(400).json({
+        error: 'Page must be a positive whole number.',
+      });
+    }
+
+    const result = await getTripsPage(pageNumber);
+    return res.status(200).json(result);
   } catch (error) {
     console.error('Error fetching trips:', error);
     return res.status(500).json({ error: 'Failed to fetch trips' });

@@ -1,7 +1,7 @@
 <%- include('../partials/header') %>
 <h1><%- title %></h1>
 
-<div id="filters">
+<div id="filters" hidden>
     <label for="region-filter">Search by Region:</label>
     <select id="region-filter">
         <option value="all">All Regions</option>
@@ -15,6 +15,12 @@
 
 <p id="trip-status" role="status">Loading trips...</p>
 <div class="routes-grid" id="trip-list"></div>
+
+<nav aria-label="Trip pagination">
+    <button type="button" id="previous-page" disabled>Previous</button>
+    <span id="page-info" aria-live="polite"></span>
+    <button type="button" id="next-page" disabled>Next</button>
+</nav>
 
 <template id="trip-card-template">
     <div class="route-card">
@@ -58,23 +64,6 @@
 </template>
 
 <script type="module">
-    const regionFilter = document.querySelector('#region-filter');
-    const seasonFilter = document.querySelector('#season-filter');
-    const query = new URLSearchParams(window.location.search);
-
-    function fillFilter(select, values, selectedValue) {
-        const uniqueValues = [...new Set(values)].sort();
-
-        for (const value of uniqueValues) {
-            const label = value.charAt(0).toUpperCase() + value.slice(1);
-            select.add(new Option(label, value));
-        }
-
-        if (uniqueValues.includes(selectedValue)) {
-            select.value = selectedValue;
-        }
-    }
-
     const grid = document.querySelector('#trip-list');
     const template = document.querySelector('#trip-card-template');
     const status = document.querySelector('#trip-status');
@@ -101,41 +90,50 @@
         return card;
     }
 
-    async function loadTrips() {
-        const response = await fetch('/api/trips');
+    const previousButton = document.querySelector('#previous-page');
+    const nextButton = document.querySelector('#next-page');
+    const pageInfo = document.querySelector('#page-info');
 
-        if (!response.ok) {
-            throw new Error(`Failed to load trips (${response.status})`);
+    let currentPage = 1;
+    let totalPages = 0;
+
+    async function loadTrips(page) {
+        previousButton.disabled = true;
+        nextButton.disabled = true;
+        status.hidden = false;
+        status.textContent = 'Loading trips...';
+
+        try {
+            const response = await fetch(`/api/trips?page=${page}`);
+
+            if (!response.ok) {
+                throw new Error(`Failed to load trips (${response.status})`);
+            }
+
+            const data = await response.json();
+            grid.replaceChildren(...data.trips.map(createTripCard));
+
+            currentPage = data.currentPage;
+            totalPages = data.totalPages;
+            pageInfo.textContent = totalPages > 0
+                ? `Page ${currentPage} of ${totalPages}`
+                : '';
+
+            status.textContent = data.trips.length ? '' : 'No trips available.';
+            status.hidden = data.trips.length > 0;
+        } catch (error) {
+            console.error(error);
+            status.textContent = 'Unable to load trips. Please try again.';
+        } finally {
+            previousButton.disabled = currentPage <= 1;
+            nextButton.disabled = currentPage >= totalPages;
         }
-
-        const trips = await response.json();
-
-        fillFilter(regionFilter, trips.map(trip => trip.region), query.get('region'));
-        fillFilter(seasonFilter, trips.map(trip => trip.bestSeason), query.get('season'));
-
-        function renderTrips() {
-            const visibleTrips = trips.filter(trip =>
-                (regionFilter.value === 'all' || trip.region === regionFilter.value) &&
-                (seasonFilter.value === 'all' || trip.bestSeason === seasonFilter.value)
-            );
-
-            grid.replaceChildren(...visibleTrips.map(createTripCard));
-            status.hidden = visibleTrips.length > 0;
-            status.textContent = trips.length === 0
-                ? 'No trips available.'
-                : 'No trips match these filters.';
-        }
-
-        regionFilter.addEventListener('change', renderTrips);
-        seasonFilter.addEventListener('change', renderTrips);
-        renderTrips();
     }
 
-    loadTrips().catch(error => {
-        console.error(error);
-        status.hidden = false;
-        status.textContent = 'Unable to load trips. Please refresh to try again.';
-    });
+    previousButton.addEventListener('click', () => loadTrips(currentPage - 1));
+    nextButton.addEventListener('click', () => loadTrips(currentPage + 1));
+
+    loadTrips(1);
 </script>
 
 <%- include('../partials/footer') %>
