@@ -5,6 +5,7 @@ import {
   updateTrip as updateTripModel,
   deleteTrip as deleteTripModel,
   getTripsPage,
+  getTripFilterOptions,
 } from '../models/trips.js';
 
 export async function getTripById(req, res) {
@@ -25,26 +26,38 @@ export async function getTripById(req, res) {
 
 export async function getAllTrips(req, res) {
   try {
-    const { page } = req.query;
+    const { page, region, season, keyword } = req.query;
+    const filterValues = [region, season, keyword];
 
-    if (page === undefined) {
+    if (page === undefined && filterValues.every(value => value === undefined)) {
       const trips = await findAllTrips();
       return res.status(200).json(trips);
     }
 
-    const pageNumber = Number(page);
+    if (filterValues.some(value => value !== undefined && typeof value !== 'string')) {
+      return res.status(400).json({
+        error: 'Provide only one value for each filter.',
+      });
+    }
+
+    const requestedPage = page ?? '1';
 
     if (
-      typeof page !== 'string' ||
-      !/^[1-9]\d*$/.test(page) ||
-      !Number.isSafeInteger(pageNumber)
+      typeof requestedPage !== 'string' ||
+      !/^[1-9]\d*$/.test(requestedPage) ||
+      !Number.isSafeInteger(Number(requestedPage))
     ) {
       return res.status(400).json({
         error: 'Page must be a positive whole number.',
       });
     }
 
-    const result = await getTripsPage(pageNumber);
+    const result = await getTripsPage(Number(requestedPage), {
+      region: region?.trim(),
+      season: season?.trim(),
+      keyword: keyword?.trim(),
+    });
+
     return res.status(200).json(result);
   } catch (error) {
     console.error('Error fetching trips:', error);
@@ -70,8 +83,18 @@ export async function tripDetailsPage(req, res, next) {
   }
 }
 
-export function listTripsPage(req, res) {
-  return res.render('trips/list', { title: 'Scenic Train Trips' });
+export async function listTripsPage(req, res, next) {
+  try {
+    const { regions, seasons } = await getTripFilterOptions();
+
+    return res.render('trips/list', {
+      title: 'Scenic Train Trips',
+      regions,
+      seasons,
+    });
+  } catch (error) {
+    return next(error);
+  }
 }
 
 export async function getTripEditOptions(req, res) {
