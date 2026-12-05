@@ -59,7 +59,7 @@ router.get('/dashboard', requirePageLogin(), (req, res) => {
   return res.render('dashboard', { title: 'My Dashboard' });
 });
 
-router.get('/users-admin', requirePageLogin(), (req, res) => {
+router.get(['/users', '/users-admin'], requirePageLogin(), (req, res) => {
   const title = req.user.role === 'admin' ? 'Manage users' : 'My account';
   return res.render('users-admin', { title });
 });
