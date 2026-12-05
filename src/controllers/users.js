@@ -2,24 +2,36 @@ import { getVisibleUsers, updateUserProfile, deleteUserById} from '../models/use
 
 export async function listUsers(req, res) {
   try {
-    const { page } = req.query;
+    const { page, role, keyword } = req.query;
 
-    if (page === undefined) {
+    if (page === undefined && role === undefined && keyword === undefined) {
       const users = await getVisibleUsers(req.user);
       return res.status(200).json(users);
     }
 
+    if ([role, keyword].some(value => value !== undefined && typeof value !== 'string')) {
+      return res.status(400).json({
+        message: 'Provide only one value for each filter.',
+      });
+    }
+
+    const requestedPage = page ?? '1';
+
     if (
-      typeof page !== 'string' ||
-      !/^[1-9]\d*$/.test(page) ||
-      !Number.isSafeInteger(Number(page))
+      typeof requestedPage !== 'string' ||
+      !/^[1-9]\d*$/.test(requestedPage) ||
+      !Number.isSafeInteger(Number(requestedPage))
     ) {
       return res.status(400).json({
         message: 'Page must be a positive whole number.',
       });
     }
 
-    const result = await getVisibleUsers(req.user, Number(page));
+    const result = await getVisibleUsers(req.user, Number(requestedPage), {
+      role: role?.trim(),
+      keyword: keyword?.trim(),
+    });
+
     return res.status(200).json(result);
   } catch (error) {
     console.error('Error fetching users:', error);

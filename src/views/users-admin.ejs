@@ -1,6 +1,19 @@
 <%- include('./partials/header') %>
 
 <h1><%= title %></h1>
+<form id="user-filters">
+    <label for="role-filter">Role</label>
+    <select id="role-filter" name="role">
+        <option value="">All roles</option>
+        <option value="customer">Customer</option>
+        <option value="admin">Admin</option>
+    </select>
+
+    <label for="user-keyword">Display name, username, or email</label>
+    <input id="user-keyword" name="keyword" type="search">
+
+    <button type="submit">Search</button>
+</form>
 <p id="users-status" role="status">Loading users...</p>
 <ul id="user-list"></ul>
 <nav aria-label="User pagination">
@@ -144,6 +157,23 @@
     let totalPages = 0;
     let latestLoad = 0;
 
+    const filterForm = document.querySelector('#user-filters');
+    let appliedFilters = new URLSearchParams();
+
+    filterForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+
+        const fields = new FormData(filterForm);
+        const role = fields.get('role');
+        const keyword = fields.get('keyword').trim();
+
+        appliedFilters = new URLSearchParams();
+        if (role) appliedFilters.set('role', role);
+        if (keyword) appliedFilters.set('keyword', keyword);
+
+        loadUsers(1);
+    });
+
     async function loadUsers(page = currentPage, message = '') {
         const loadId = ++latestLoad;
         previousButton.disabled = true;
@@ -151,7 +181,9 @@
         status.textContent = 'Loading users...';
 
         try {
-            const response = await fetch(`/api/users?page=${page}`);
+            const params = new URLSearchParams(appliedFilters);
+            params.set('page', page);
+            const response = await fetch(`/api/users?${params}`);
 
             if (response.status === 401) {
                 window.location.replace('/login');

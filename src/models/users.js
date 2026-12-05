@@ -30,10 +30,28 @@ export async function verifyPassword(password, passwordHash) {
   return bcrypt.compare(password, passwordHash);
 }
 
-export async function getVisibleUsers(currentUser, page) {
+export async function getVisibleUsers(currentUser, page, { role, keyword } = {}) {
   const filter = currentUser.role === 'admin'
     ? {}
     : { _id: currentUser.id };
+
+  if (role && role !== 'all') {
+    const selectedRole = await Role.findOne({ name: role }).select('_id').lean();
+    filter.role = { $in: selectedRole ? [selectedRole._id] : [] };
+  }
+
+  const searchText = keyword?.trim();
+
+  if (searchText) {
+    const escapedText = searchText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = new RegExp(escapedText, 'i');
+
+    filter.$or = [
+      { displayName: pattern },
+      { username: pattern },
+      { email: pattern },
+    ];
+  }
 
   const query = User.find(filter)
     .select('_id displayName username email role')
