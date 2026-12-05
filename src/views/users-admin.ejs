@@ -3,6 +3,11 @@
 <h1><%= title %></h1>
 <p id="users-status" role="status">Loading users...</p>
 <ul id="user-list"></ul>
+<nav aria-label="User pagination">
+    <button type="button" id="previous-page" disabled>Previous</button>
+    <span id="page-info" aria-live="polite"></span>
+    <button type="button" id="next-page" disabled>Next</button>
+</nav>
 
 <script type="module">
     const list = document.querySelector('#user-list');
@@ -84,8 +89,7 @@
                     return;
                 }
 
-                item.remove();
-                status.textContent = 'Account deleted.';
+                await loadUsers(currentPage, 'Account deleted.');
             } catch (error) {
                 console.error(error);
                 feedback.textContent = 'Unable to delete account. Please try again.';
@@ -120,12 +124,7 @@
                     return;
                 }
 
-                heading.textContent = `${result.displayName} (${result.role.name})`;
-                for (const field of fields) {
-                    form.elements.namedItem(field.name).value = result[field.name];
-                }
-
-                feedback.textContent = 'Changes saved.';
+                await loadUsers(currentPage, 'Changes saved.');
             } catch (error) {
                 console.error(error);
                 feedback.textContent = 'Unable to save changes. Please try again.';
@@ -137,11 +136,22 @@
         return item;
     }
 
-    async function loadUsers() {
+    const previousButton = document.querySelector('#previous-page');
+    const nextButton = document.querySelector('#next-page');
+    const pageInfo = document.querySelector('#page-info');
+
+    let currentPage = 1;
+    let totalPages = 0;
+    let latestLoad = 0;
+
+    async function loadUsers(page = currentPage, message = '') {
+        const loadId = ++latestLoad;
+        previousButton.disabled = true;
+        nextButton.disabled = true;
         status.textContent = 'Loading users...';
 
         try {
-            const response = await fetch('/api/users');
+            const response = await fetch(`/api/users?page=${page}`);
 
             if (response.status === 401) {
                 window.location.replace('/login');
@@ -152,14 +162,32 @@
                 throw new Error(`HTTP ${response.status}`);
             }
 
-            const users = await response.json();
-            list.replaceChildren(...users.map(createUserItem));
-            status.textContent = users.length === 0 ? 'No users found.' : '';
+            const data = await response.json();
+            if (loadId !== latestLoad) return;
+
+            list.replaceChildren(...data.users.map(createUserItem));
+            currentPage = data.currentPage;
+            totalPages = data.totalPages;
+
+            pageInfo.textContent = totalPages > 0
+                ? `Page ${currentPage} of ${totalPages}`
+                : '';
+
+            status.textContent = data.users.length ? message : 'No users found.';
         } catch (error) {
+            if (loadId !== latestLoad) return;
             console.error(error);
-            status.textContent = 'Unable to load users. Please try again.';
+            status.textContent = 'Unable to load users. Please refresh to try again.';
+        } finally {
+            if (loadId === latestLoad) {
+                previousButton.disabled = currentPage <= 1;
+                nextButton.disabled = currentPage >= totalPages;
+            }
         }
     }
+
+    previousButton.addEventListener('click', () => loadUsers(currentPage - 1));
+    nextButton.addEventListener('click', () => loadUsers(currentPage + 1));
 
     loadUsers();
 </script>

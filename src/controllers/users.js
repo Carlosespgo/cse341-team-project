@@ -2,8 +2,25 @@ import { getVisibleUsers, updateUserProfile, deleteUserById} from '../models/use
 
 export async function listUsers(req, res) {
   try {
-    const users = await getVisibleUsers(req.user);
-    return res.status(200).json(users);
+    const { page } = req.query;
+
+    if (page === undefined) {
+      const users = await getVisibleUsers(req.user);
+      return res.status(200).json(users);
+    }
+
+    if (
+      typeof page !== 'string' ||
+      !/^[1-9]\d*$/.test(page) ||
+      !Number.isSafeInteger(Number(page))
+    ) {
+      return res.status(400).json({
+        message: 'Page must be a positive whole number.',
+      });
+    }
+
+    const result = await getVisibleUsers(req.user, Number(page));
+    return res.status(200).json(result);
   } catch (error) {
     console.error('Error fetching users:', error);
     return res.status(500).json({ message: 'Unable to load users.' });
