@@ -1,6 +1,7 @@
 import {
     createBooking,
     getAllBookings as findAllBookings,
+    getBookingsPage,
     getBookingById,
     getBookingFormData,
     getBookingsByPassengerEmail,
@@ -10,8 +11,29 @@ import {
 
 export async function getAllBookings(req, res) {
   try {
-    const bookings = await findAllBookings();
-    return res.status(200).json(bookings);
+    const { page } = req.query;
+
+    if (page === undefined) {
+      if (req.user.role !== 'admin') {
+        return getMyBookings(req, res);
+      }
+
+      const bookings = await findAllBookings();
+      return res.status(200).json(bookings);
+    }
+
+    if (
+      typeof page !== 'string' ||
+      !/^[1-9]\d*$/.test(page) ||
+      !Number.isSafeInteger(Number(page))
+    ) {
+      return res.status(400).json({
+        message: 'Page must be a positive whole number.',
+      });
+    }
+
+    const result = await getBookingsPage(req.user, Number(page));
+    return res.status(200).json(result);
   } catch (error) {
     console.error('Error fetching bookings:', error);
     return res.status(500).json({ error: 'Failed to fetch bookings' });

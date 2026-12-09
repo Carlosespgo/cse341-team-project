@@ -24,6 +24,43 @@ export async function getAllBookings() {
   return Booking.find({}).sort({ createdAt: -1 }).lean();
 }
 
+export async function getBookingsPage(user, page = 1) {
+  const pageSize = 1;
+  const filter = {};
+
+  if (user.role !== 'admin') {
+    if (!user.email) {
+      return { bookings: [], currentPage: 1, totalPages: 0, totalBookings: 0 };
+    }
+
+    filter['passengers.email'] = user.email;
+  }
+
+  const collation = { locale: 'en', strength: 2 };
+  const totalBookings = await Booking.countDocuments(filter).collation(collation);
+  const totalPages = Math.ceil(totalBookings / pageSize);
+  const currentPage = Math.min(page, Math.max(1, totalPages));
+
+  const bookings = await Booking.find(filter)
+    .collation(collation)
+    .select({
+      _id: 0,
+      id: 1,
+      tripId: 1,
+      scheduleId: 1,
+      ticketClass: 1,
+      selectedDay: 1,
+      createdAt: 1,
+      passengerCount: { $size: '$passengers' },
+    })
+    .sort({ createdAt: -1, _id: -1 })
+    .skip((currentPage - 1) * pageSize)
+    .limit(pageSize)
+    .lean();
+
+  return { bookings, currentPage, totalPages, totalBookings };
+}
+
 export async function getBookingById(id) {
   return Booking.findOne({ id }).lean();
 }

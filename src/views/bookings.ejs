@@ -3,7 +3,7 @@
 <h1><%= title %></h1>
 <p id="booking-status" role="status">Loading bookings...</p>
 
-<table id="bookings-table"data-api-url="<%= user.role === 'admin' ? '/api/bookings' : '/api/bookings/me' %>"hidden>
+<table id="bookings-table" hidden>
     <thead>
         <tr>
             <th scope="col">Booking code</th>
@@ -16,6 +16,12 @@
     </thead>
     <tbody id="booking-rows"></tbody>
 </table>
+
+<nav aria-label="Booking pagination">
+    <button type="button" id="previous-page" disabled>Previous</button>
+    <span id="page-info" aria-live="polite"></span>
+    <button type="button" id="next-page" disabled>Next</button>
+</nav>
 
 <script type="module">
     const table = document.querySelector('#bookings-table');
@@ -64,12 +70,7 @@
                     return;
                 }
 
-                row.remove();
-                table.hidden = rows.rows.length === 0;
-                status.hidden = false;
-                status.textContent = table.hidden
-                    ? 'Booking deleted. No bookings left.'
-                    : `Booking ${booking.id} deleted.`;
+                await loadBookings(currentPage, `Booking ${booking.id} deleted.`);
             } catch (error) {
                 console.error(error);
                 message.textContent = 'Unable to delete booking. Please try again.';
@@ -140,42 +141,81 @@
         });
     }
 
-    async function loadBookings() {
-        const response = await fetch(table.dataset.apiUrl);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const previousButton = document.querySelector('#previous-page');
+    const nextButton = document.querySelector('#next-page');
+    const pageInfo = document.querySelector('#page-info');
 
-        const bookings = await response.json();
+    let currentPage = 1;
+    let totalPages = 0;
+    let latestLoad = 0;
 
-        if (bookings.length === 0) {
-            status.textContent = 'No bookings yet.';
-            return;
-        }
+    async function loadBookings(page = currentPage, message = '') {
+        const loadId = ++latestLoad;
+        previousButton.disabled = true;
+        nextButton.disabled = true;
+        status.hidden = false;
+        status.textContent = 'Loading bookings...';
 
-        for (const booking of bookings) {
-            const row = rows.insertRow();
-            const values = [
-                booking.id,
-                booking.tripId,
-                booking.selectedDay,
-                booking.ticketClass,
-                booking.passengerCount ?? booking.passengers.length
-            ];
+        try {
+            const response = await fetch(`/api/bookings?page=${page}`);
 
-            for (const value of values) {
-                row.insertCell().textContent = value;
+            if (response.status === 401) {
+                window.location.replace('/login');
+                return;
             }
 
-            addDayEditor(row, booking, row.cells[2]);
-        }
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
-        status.hidden = true;
-        table.hidden = false;
+            const data = await response.json();
+            if (loadId !== latestLoad) return;
+
+            currentPage = data.currentPage;
+            totalPages = data.totalPages;
+            rows.replaceChildren();
+
+            for (const booking of data.bookings) {
+                const row = rows.insertRow();
+                const values = [
+                    booking.id,
+                    booking.tripId,
+                    booking.selectedDay,
+                    booking.ticketClass,
+                    booking.passengerCount,
+                ];
+
+                for (const value of values) {
+                    row.insertCell().textContent = value;
+                }
+
+                addDayEditor(row, booking, row.cells[2]);
+            }
+
+            table.hidden = data.bookings.length === 0;
+            pageInfo.textContent = totalPages > 0
+                ? `Page ${currentPage} of ${totalPages}`
+                : '';
+
+            status.textContent = table.hidden
+                ? `${message} No bookings yet.`.trim()
+                : message;
+            status.hidden = !status.textContent;
+        } catch (error) {
+            if (loadId !== latestLoad) return;
+            console.error(error);
+            status.hidden = false;
+            status.textContent = 'Unable to load bookings. Please refresh to try again.';
+        } finally {
+            if (loadId === latestLoad) {
+                previousButton.disabled = currentPage <= 1;
+                nextButton.disabled = currentPage >= totalPages;
+            }
+        }
     }
 
-    loadBookings().catch(error => {
-        console.error(error);
-        status.textContent = 'Unable to load bookings. Please refresh to try again.';
-    });
+    previousButton.addEventListener('click', () => loadBookings(currentPage - 1));
+    nextButton.addEventListener('click', () => loadBookings(currentPage + 1));
+
+    loadBookings();
 </script>
 
 <%- include('./partials/footer') %>

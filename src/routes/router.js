@@ -3,9 +3,9 @@ import { trainsApi, trainsPage } from './trains.js';
 import { Router } from 'express';
 import { homePage, aboutPage, testErrorPage } from './index.js';
 import tripsApiRouter from './api-routes.js';
-import { bookingsAdminPage, getMyBookings, getAllBookings } from '../controllers/bookings.js';
+import { bookingsAdminPage, getMyBookings } from '../controllers/bookings.js';
 import { registerPage, loginPage, register, login, logout } from '../controllers/auth.js';
-import { requirePageLogin, requirePageRole, requireApiLogin, requireApiRole } from '../middleware/auth.js';
+import { requirePageLogin, requirePageRole, requireApiLogin } from '../middleware/auth.js';
 
 
 const router = Router();
@@ -30,8 +30,7 @@ router.use('/trips', railTripsRouter);
 router.get('/500', testErrorPage);
 
 // Bookings admin page
-router.get('/bookings-admin', requirePageLogin(), bookingsAdminPage);
-router.get('/bookings', requireApiRole('admin'), getAllBookings);
+router.get(['/bookings', '/bookings-admin'], requirePageLogin(), bookingsAdminPage);
 router.get('/bookings/me', requireApiLogin(), getMyBookings);
 
 router.get('/register', registerPage);
