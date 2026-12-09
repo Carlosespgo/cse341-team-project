@@ -153,7 +153,7 @@ router.get('/trip-edit-options', requireApiRole('admin'), getTripEditOptions);
  *               properties:
  *                 error: { type: string }
  */
-router.get('/bookings', getAllBookings);
+router.get('/bookings', requireApiLogin(), getAllBookings);
 router.get('/bookings/me', requireApiLogin(), getMyBookings);
 router.patch('/bookings/:id', requireApiLogin(), updateBooking);
 router.delete('/bookings/:id', requireApiLogin(), deleteBooking);
