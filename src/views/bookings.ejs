@@ -1,6 +1,23 @@
 <%- include('./partials/header') %>
 
 <h1><%= title %></h1>
+<form id="booking-filters">
+    <label for="ticket-class-filter">Ticket class</label>
+    <select id="ticket-class-filter" name="ticketClass">
+        <option value="">All classes</option>
+        <option value="standard">Standard Class</option>
+        <option value="premium">Premium Class</option>
+        <option value="first">First Class</option>
+    </select>
+
+    <label for="booking-start-date">Booked from (UTC)</label>
+    <input id="booking-start-date" name="startDate" type="date">
+
+    <label for="booking-end-date">Booked through (UTC)</label>
+    <input id="booking-end-date" name="endDate" type="date">
+
+    <button type="submit">Search</button>
+</form>
 <p id="booking-status" role="status">Loading bookings...</p>
 
 <table id="bookings-table" hidden>
@@ -149,6 +166,26 @@
     let totalPages = 0;
     let latestLoad = 0;
 
+    const filterForm = document.querySelector('#booking-filters');
+    const startInput = document.querySelector('#booking-start-date');
+    const endInput = document.querySelector('#booking-end-date');
+    let appliedFilters = new URLSearchParams();
+
+    startInput.addEventListener('input', () => {
+        endInput.min = startInput.value;
+    });
+
+    filterForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+
+        appliedFilters = new URLSearchParams();
+        for (const [name, value] of new FormData(filterForm)) {
+            if (value) appliedFilters.set(name, value);
+        }
+
+        loadBookings(1);
+    });
+
     async function loadBookings(page = currentPage, message = '') {
         const loadId = ++latestLoad;
         previousButton.disabled = true;
@@ -157,7 +194,9 @@
         status.textContent = 'Loading bookings...';
 
         try {
-            const response = await fetch(`/api/bookings?page=${page}`);
+            const params = new URLSearchParams(appliedFilters);
+            params.set('page', page);
+            const response = await fetch(`/api/bookings?${params}`);
 
             if (response.status === 401) {
                 window.location.replace('/login');
@@ -195,8 +234,12 @@
                 ? `Page ${currentPage} of ${totalPages}`
                 : '';
 
+            const emptyMessage = appliedFilters.size > 0
+                ? 'No bookings match your filters.'
+                : 'No bookings yet.';
+
             status.textContent = table.hidden
-                ? `${message} No bookings yet.`.trim()
+                ? `${message} ${emptyMessage}`.trim()
                 : message;
             status.hidden = !status.textContent;
         } catch (error) {

@@ -9,11 +9,27 @@ import {
     deleteBookingById
 } from '../models/bookings.js';
 
+function parseBookingDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return null;
+  }
+
+  const date = new Date(`${value}T00:00:00.000Z`);
+
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+    return null;
+  }
+
+  return date;
+}
+
 export async function getAllBookings(req, res) {
   try {
-    const { page } = req.query;
+    const { page, ticketClass, startDate, endDate } = req.query;
+    const hasFilters = [ticketClass, startDate, endDate]
+      .some(value => value !== undefined);
 
-    if (page === undefined) {
+    if (page === undefined && !hasFilters) {
       if (req.user.role !== 'admin') {
         return getMyBookings(req, res);
       }
@@ -22,17 +38,47 @@ export async function getAllBookings(req, res) {
       return res.status(200).json(bookings);
     }
 
+    const requestedPage = page ?? '1';
+
     if (
-      typeof page !== 'string' ||
-      !/^[1-9]\d*$/.test(page) ||
-      !Number.isSafeInteger(Number(page))
+      typeof requestedPage !== 'string' ||
+      !/^[1-9]\d*$/.test(requestedPage) ||
+      !Number.isSafeInteger(Number(requestedPage))
     ) {
       return res.status(400).json({
         message: 'Page must be a positive whole number.',
       });
     }
 
-    const result = await getBookingsPage(req.user, Number(page));
+    if (ticketClass !== undefined && typeof ticketClass !== 'string') {
+      return res.status(400).json({ message: 'Provide one ticket class.' });
+    }
+
+    const start = parseBookingDate(startDate);
+    const end = parseBookingDate(endDate);
+
+    if ((startDate !== undefined && !start) || (endDate !== undefined && !end)) {
+      return res.status(400).json({
+        message: 'Use a valid date in YYYY-MM-DD format.',
+      });
+    }
+
+    if (start && end && start > end) {
+      return res.status(400).json({
+        message: 'Start date must be on or before end date.',
+      });
+    }
+
+    if (end) {
+      end.setUTCDate(end.getUTCDate() + 1);
+    }
+
+    const result = await getBookingsPage(req.user, Number(requestedPage), {
+      ticketClass: ticketClass?.trim(),
+      startDate: start,
+      endDateExclusive: end,
+    });
+
     return res.status(200).json(result);
   } catch (error) {
     console.error('Error fetching bookings:', error);
