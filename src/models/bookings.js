@@ -24,7 +24,7 @@ export async function getAllBookings() {
   return Booking.find({}).sort({ createdAt: -1 }).lean();
 }
 
-export async function getBookingsPage(user, page = 1) {
+export async function getBookingsPage(user, page = 1, filters = {}) {
   const pageSize = 1;
   const filter = {};
 
@@ -34,6 +34,24 @@ export async function getBookingsPage(user, page = 1) {
     }
 
     filter['passengers.email'] = user.email;
+  }
+
+  const { ticketClass, startDate, endDateExclusive } = filters;
+
+  if (ticketClass) {
+    filter.ticketClass = ticketClass;
+  }
+
+  if (startDate || endDateExclusive) {
+    filter.createdAt = {};
+
+    if (startDate) {
+      filter.createdAt.$gte = startDate;
+    }
+
+    if (endDateExclusive) {
+      filter.createdAt.$lt = endDateExclusive;
+    }
   }
 
   const collation = { locale: 'en', strength: 2 };
