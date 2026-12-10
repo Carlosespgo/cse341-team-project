@@ -1,7 +1,7 @@
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import { MongoMemoryReplSet } from 'mongodb-memory-server';
 
 const setup = async (project) => {
-  const mongoServer = await MongoMemoryServer.create();
+  const mongoServer = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
 
   project.provide('MONGODB_TEST_URI', mongoServer.getUri());
 
