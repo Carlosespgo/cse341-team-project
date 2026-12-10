@@ -3,6 +3,19 @@ import Schedule from './schemas/schedules.js';
 import Booking from './schemas/bookings.js';
 import { getDb } from '../db/connect.js';
 
+export async function createTrip(data) {
+  const trip = new Trip(data);
+  await trip.validate();
+
+  const stationIds = [...new Set([trip.startStation, trip.endStation])];
+  const count = await getDb().collection('stations').countDocuments({
+    id: { $in: stationIds },
+  });
+
+  if (count !== stationIds.length) return null;
+  return trip.save();
+}
+
 export async function getTripById(id) {
   return Trip.findOne({ id }).lean();
 }

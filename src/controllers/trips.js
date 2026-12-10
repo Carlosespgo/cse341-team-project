@@ -1,4 +1,5 @@
 import {
+  createTrip as insertTrip,
   getTripById as findTripById,
   getAllTrips as findAllTrips,
   getTripEditOptions as findTripEditOptions,
@@ -7,6 +8,35 @@ import {
   getTripsPage,
   getTripFilterOptions,
 } from '../models/trips.js';
+
+export async function createTrip(req, res, next) {
+  const fields = [
+    'id', 'name', 'description', 'region', 'startStation', 'endStation',
+    'duration', 'distance', 'highlights', 'bestSeason', 'operatingMonths', 'imageUrl',
+  ];
+
+  try {
+    const data = {};
+    for (const field of fields) {
+      if (Object.hasOwn(req.body ?? {}, field)) data[field] = req.body[field];
+    }
+
+    const trip = await insertTrip(data);
+    if (!trip) {
+      return res.status(400).json({ error: 'Select existing stations.' });
+    }
+
+    return res.status(201).json(trip);
+  } catch (error) {
+    if (error.name === 'ValidationError') {
+      return res.status(400).json({ error: 'Invalid trip details.' });
+    }
+    if (error.code === 11000) {
+      return res.status(409).json({ error: 'Trip ID already exists.' });
+    }
+    return next(error);
+  }
+}
 
 export async function getTripById(req, res) {
   try {

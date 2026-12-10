@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getAllTrips, getTripById, getTripEditOptions, updateTrip, deleteTrip } from '../controllers/trips.js';
+import { createTrip, getAllTrips, getTripById, getTripEditOptions, updateTrip, deleteTrip } from '../controllers/trips.js';
 import {
   getSchedulesForTrip,
   getSchedulesForTripAndMonth,
@@ -29,6 +29,7 @@ const router = Router();
  *         description: Failed to fetch trips.
  */
 router.get('/trips', getAllTrips);
+router.post('/trips', requireApiRole('admin'), createTrip);
 
 /**
  * @openapi
