@@ -1,4 +1,9 @@
-import { getVisibleUsers, updateUserProfile, deleteUserById} from '../models/users.js';
+import {
+  getUserProfileById,
+  getVisibleUsers,
+  updateUserProfile,
+  deleteUserById,
+} from '../models/users.js';
 
 export async function listUsers(req, res) {
   try {
@@ -121,6 +126,30 @@ export async function deleteUser(req, res, next) {
     }
 
     return res.status(200).json({ signedOut: false });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function getUser(req, res, next) {
+  const { id } = req.params;
+
+  if (req.user.role !== 'admin' && req.user.id !== id) {
+    return res.status(403).json({ message: 'Forbidden' });
+  }
+
+  if (!/^[a-f0-9]{24}$/i.test(id)) {
+    return res.status(400).json({ message: 'Invalid user ID.' });
+  }
+
+  try {
+    const user = await getUserProfileById(id);
+
+    if (!user) {
+      return res.status(404).json({ message: 'User not found.' });
+    }
+
+    return res.status(200).json(user);
   } catch (error) {
     return next(error);
   }

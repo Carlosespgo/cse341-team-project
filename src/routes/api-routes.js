@@ -6,7 +6,7 @@ import {
 } from '../controllers/schedules.js';
 import { getAllBookings, getMyBookings, updateBooking, deleteBooking } from '../controllers/bookings.js';
 import { requireApiLogin, requireApiRole } from '../middleware/auth.js';
-import { listUsers, updateUser, deleteUser} from '../controllers/users.js';
+import { getUser, listUsers, updateUser, deleteUser } from '../controllers/users.js';
 
 const router = Router();
 
@@ -160,6 +160,7 @@ router.patch('/bookings/:id', requireApiLogin(), updateBooking);
 router.delete('/bookings/:id', requireApiLogin(), deleteBooking);
 
 router.get('/users', requireApiLogin(), listUsers);
+router.get('/users/:id', requireApiLogin(), getUser);
 router.put('/users/:id', requireApiLogin(), updateUser);
 router.delete('/users/:id', requireApiLogin(), deleteUser);
 
