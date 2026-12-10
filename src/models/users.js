@@ -89,3 +89,10 @@ export async function updateUserProfile(userId, { displayName, username, email }
 export async function deleteUserById(userId) {
   return User.deleteOne({ _id: userId });
 }
+
+export async function getUserProfileById(id) {
+  return User.findById(id)
+    .select('_id displayName username email role')
+    .populate('role', 'name -_id')
+    .lean();
+}
